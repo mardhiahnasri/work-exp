@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quest: Ship Your AI Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0f1026; --bg2:#171a3a; --panel:#1f2350; --panel2:#272c63; --line:#3b4290;
+    --gold:#ffcc33; --green:#4ade80; --pink:#ff5c8a; --cyan:#38d9f8; --purple:#a78bfa; --orange:#ff9f43;
+    --text:#eef0ff; --muted:#a3a8d6;
+    --pixel:"Press Start 2P", ui-monospace, Consolas, monospace;
+    --body:"Nunito", "Segoe UI", system-ui, sans-serif;
+    --mono:ui-monospace, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font-family: var(--body); color: var(--text); line-height: 1.55; font-size: 17px;
+         background: var(--bg);
+         background-image: radial-gradient(#ffffff10 1px, transparent 1px); background-size: 22px 22px; }
+  .wrap { max-width: 1020px; margin: 0 auto; padding: 0 20px 80px; }
+  code { font-family: var(--mono); background: #0008; color: var(--cyan); padding: 1px 6px; border-radius: 4px; font-size: .9em; }
+
+  /* pixel border */
+  .px { border: 4px solid var(--line); box-shadow: 0 0 0 4px var(--bg), 8px 8px 0 4px #00000066; }
+
+  /* ---------- HUD ---------- */
+  .hud { position: sticky; top: 0; z-index: 20; background: #0b0c1fee; backdrop-filter: blur(6px);
+         border-bottom: 4px solid var(--line); padding: 10px 20px; }
+  .hud-in { max-width: 1020px; margin: 0 auto; display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; }
+  .rank { font-family: var(--pixel); font-size: 10px; color: var(--gold); line-height: 1.8; white-space: nowrap; }
+  .rank b { display: block; color: var(--text); font-size: 12px; }
+  .xpbar { height: 18px; background: #000; border: 3px solid var(--line); position: relative; }
+  .xpfill { height: 100%; width: 0; background: repeating-linear-gradient(90deg, var(--green) 0 12px, #36c46b 12px 14px);
+            transition: width .6s steps(12); }
+  .xptext { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--pixel); font-size: 8px; color: #fff;
+            text-shadow: 1px 1px 0 #000; }
+  .badges { display: flex; gap: 4px; }
+  .badge { width: 28px; height: 28px; display: grid; place-items: center; font-size: 15px; background: #000;
+           border: 2px solid var(--line); filter: grayscale(1) brightness(.45); transition: filter .3s, transform .3s; }
+  .badge.got { filter: none; border-color: var(--gold); transform: scale(1.08); }
+  .reset { font-family: var(--pixel); font-size: 8px; background: none; color: var(--muted); border: 0; cursor: pointer; margin-top: 4px; }
+
+  /* ---------- title screen ---------- */
+  .title { text-align: center; padding: 64px 20px 30px; }
+  .title .press { font-family: var(--pixel); font-size: 11px; color: var(--pink); letter-spacing: 2px; animation: blink 1.2s steps(2) infinite; }
+  .title h1 { font-family: var(--pixel); font-size: clamp(22px, 4.4vw, 40px); line-height: 1.5; margin: 18px 0;
+              color: var(--gold); text-shadow: 4px 4px 0 #b3401a, 8px 8px 0 #00000088; }
+  .title p { max-width: 40em; margin: 0 auto; color: var(--muted); font-size: 1.1rem; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* ---------- quest map ---------- */
+  .map { margin: 30px 0 10px; padding: 26px 18px 18px; background: var(--bg2); position: relative; }
+  .map h3 { font-family: var(--pixel); font-size: 11px; color: var(--cyan); margin: 0 0 22px; text-align: center; }
+  .path { display: grid; grid-template-columns: repeat(9, 1fr); position: relative; }
+  .path::before { content: ""; position: absolute; left: 5%; right: 5%; top: 26px; border-top: 4px dashed var(--line); }
+  .stop { position: relative; text-align: center; text-decoration: none; color: var(--muted); }
+  .stop .dot { width: 56px; height: 56px; margin: 0 auto 8px; display: grid; place-items: center; font-size: 24px;
+               background: var(--panel); border: 4px solid var(--line); position: relative; transition: transform .2s; }
+  .stop:hover .dot { transform: translateY(-4px); }
+  .stop .lbl { font-family: var(--pixel); font-size: 7.5px; line-height: 1.6; display: block; }
+  .stop .min { font-size: .75rem; }
+  .stop.done .dot { border-color: var(--gold); background: #3a3210; }
+  .stop.done .dot::after { content: "✔"; position: absolute; right: -10px; top: -10px; background: var(--gold); color: #000;
+                           width: 20px; height: 20px; font-size: 12px; display: grid; place-items: center; }
+  .stop.next .dot { border-color: var(--green); animation: pulse 1s ease-in-out infinite; }
+  .stop.next .lbl { color: var(--green); }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 6px #4ade8044; } }
+
+  /* ---------- level panels ---------- */
+  section { scroll-margin-top: 90px; margin-top: 56px; background: var(--panel); padding: 26px 28px 24px; position: relative; }
+  .lvl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 6px; }
+  .lvl-tag { font-family: var(--pixel); font-size: 9px; color: #000; background: var(--gold); padding: 6px 8px; }
+  .lvl-time { font-family: var(--pixel); font-size: 8px; color: var(--muted); }
+  .lvl-xp { margin-left: auto; font-family: var(--pixel); font-size: 8px; color: var(--green); }
+  section h2 { font-family: var(--pixel); font-size: clamp(15px, 2.4vw, 20px); line-height: 1.6; margin: 10px 0 8px; color: var(--text); }
+  .brief { color: var(--muted); margin: 0 0 20px; font-size: 1.05rem; }
+  section.cleared { border-color: var(--gold); }
+  section.cleared::after { content: "LEVEL CLEAR"; position: absolute; top: 18px; right: -12px; transform: rotate(8deg);
+                           font-family: var(--pixel); font-size: 9px; background: var(--gold); color: #000; padding: 6px 8px; }
+
+  .complete { display: block; margin: 22px auto 0; font-family: var(--pixel); font-size: 10px; cursor: pointer;
+              background: var(--green); color: #052; border: 0; padding: 12px 18px; box-shadow: 0 5px 0 #1f8a4a; }
+  .complete:active { transform: translateY(5px); box-shadow: none; }
+  .complete:disabled { background: #333a6b; color: var(--muted); box-shadow: none; cursor: default; }
+
+  /* item cards */
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+  .item { background: var(--panel2); border: 3px solid var(--line); padding: 14px 16px; }
+  .item .ico { font-size: 1.8rem; }
+  .item h4 { font-family: var(--pixel); font-size: 9.5px; line-height: 1.7; margin: 6px 0; }
+  .item p { margin: 0; color: var(--muted); font-size: .95rem; }
+  .item.c1 { border-top-color: var(--pink); } .item.c2 { border-top-color: var(--orange); } .item.c3 { border-top-color: var(--gold); }
+  .item.c4 { border-top-color: var(--cyan); } .item.c5 { border-top-color: var(--purple); } .item.c6 { border-top-color: var(--green); }
+  .item .cmd { margin-top: 8px; }
+  .grid.five { grid-template-columns: repeat(5, 1fr); }
+  @media (max-width: 860px) { .grid.five { grid-template-columns: repeat(2, 1fr); } }
+
+  /* "In real life" lore box */
+  /* AI skill trees */
+  .trees { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: stretch; }
+  .tree { background: var(--panel2); border: 4px solid var(--line); padding: 18px 18px 16px; position: relative; }
+  .tree.applied { border-color: var(--gold); box-shadow: 0 0 0 3px #ffcc3333; }
+  .tree.research { border-color: var(--cyan); }
+  .tree-tag { position: absolute; top: -12px; left: 14px; font-family: var(--pixel); font-size: 8px; padding: 5px 8px; color: #000; }
+  .applied .tree-tag { background: var(--gold); }
+  .research .tree-tag { background: var(--cyan); }
+  .tree-ico { font-size: 2.2rem; margin-top: 4px; }
+  .tree h4 { font-family: var(--pixel); font-size: 10.5px; line-height: 1.7; margin: 6px 0 6px; }
+  .applied h4 { color: var(--gold); } .research h4 { color: var(--cyan); }
+  .tree-sum { margin: 0 0 10px; color: var(--text); }
+  .tree ul { list-style: none; padding: 0; margin: 0; }
+  .tree li { padding: 5px 0 5px 18px; position: relative; color: var(--muted); font-size: .95rem; border-top: 1px dashed var(--line); }
+  .tree li::before { content: "▸"; position: absolute; left: 2px; color: var(--green); }
+  .tree li b { color: var(--text); }
+  .tree-today { margin-top: 12px; background: #0d0e24; padding: 8px 12px; font-size: .92rem; }
+  .tree-or { align-self: center; font-family: var(--pixel); font-size: 12px; color: var(--pink); }
+  @media (max-width: 860px) { .trees { grid-template-columns: 1fr; } .tree-or { justify-self: center; } }
+
+  .featured { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: start; position: relative;
+              background: linear-gradient(135deg, #1d3b2a, var(--panel2)); border: 4px solid var(--green);
+              padding: 22px 22px 18px; margin-bottom: 14px; }
+  .feat-tag { position: absolute; top: -12px; left: 14px; font-family: var(--pixel); font-size: 8px;
+              background: var(--green); color: #052; padding: 5px 8px; }
+  .feat-ico { font-size: 3rem; }
+  .featured h4 { font-family: var(--pixel); font-size: 11px; line-height: 1.7; color: var(--green); margin: 4px 0 8px; }
+  .featured p { margin: 0 0 8px; color: var(--text); }
+  .feat-cmd { color: var(--muted) !important; }
+  .feat-rule { background: #0d0e24; padding: 8px 12px; margin: 6px 0 0 !important; }
+
+  .lore { margin-top: 20px; background: #0d0e24; border: 3px dashed var(--purple); padding: 12px 16px; color: var(--text); }
+  .lore::before { content: "📜 IN REAL LIFE"; display: block; font-family: var(--pixel); font-size: 8px; color: var(--purple); margin-bottom: 6px; }
+
+  /* table */
+  .tw { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 560px; background: var(--panel2); border: 3px solid var(--line); }
+  th, td { padding: 10px 14px; text-align: left; vertical-align: top; border-bottom: 2px solid var(--line); }
+  th { font-family: var(--pixel); font-size: 8.5px; color: var(--gold); background: #0d0e24; }
+  td:first-child { white-space: nowrap; font-weight: 700; }
+
+  /* quest scroll (ticket) */
+  .scroll { background: #f6e7c1; color: #3b2a10; padding: 22px 26px; border: 4px solid #8a6a2c;
+            box-shadow: 8px 8px 0 #00000066; max-width: 740px; }
+  .scroll .id { font-family: var(--pixel); font-size: 9px; background: #8a6a2c; color: #f6e7c1; padding: 4px 8px; }
+  .scroll .meta { font-size: .9rem; margin-left: 8px; }
+  .scroll h3 { font-family: var(--pixel); font-size: 13px; line-height: 1.7; margin: 14px 0 8px; }
+  .scroll ul { list-style: none; padding: 0; margin: 8px 0 0; }
+  .scroll li { padding: 6px 4px; cursor: pointer; display: flex; gap: 10px; align-items: center; border-bottom: 1px dashed #c9b07a; }
+  .scroll li::before { content: ""; flex: 0 0 18px; height: 18px; border: 3px solid #3b2a10; background: #fff8e4; }
+  .scroll li.done { text-decoration: line-through; opacity: .6; }
+  .scroll li.done::before { background: #3b8a3b; box-shadow: inset 0 0 0 3px #fff8e4; }
+  .scroll li .x { margin-left: auto; font-family: var(--pixel); font-size: 8px; color: #3b8a3b; }
+
+  /* agent diagram */
+  .pipeline { display: grid; grid-template-columns: repeat(9, auto); align-items: center; justify-content: center; gap: 6px; margin: 10px 0 6px; }
+  .node { background: var(--panel2); border: 4px solid var(--line); padding: 12px 8px; width: 128px; text-align: center;
+          cursor: pointer; transition: transform .15s, border-color .15s; }
+  .node:hover { transform: translateY(-3px); }
+  .node.active { border-color: var(--gold); background: #3a3210; }
+  .node .icon { font-size: 1.8rem; display: block; }
+  .node b { font-family: var(--pixel); font-size: 8px; display: block; margin: 4px 0; line-height: 1.6; }
+  .node small { color: var(--muted); font-size: .78rem; }
+  .arrow { font-family: var(--pixel); font-size: 14px; color: var(--cyan); text-align: center; }
+  .arrow small { display: block; font-family: var(--body); font-size: .68rem; color: var(--muted); }
+  .loopback { text-align: center; font-family: var(--pixel); font-size: 8px; color: var(--cyan); margin: 12px 0 0; }
+  .dialog { margin-top: 18px; background: #0d0e24; border: 4px solid var(--text); padding: 16px 20px; min-height: 120px; position: relative; }
+  .dialog h4 { font-family: var(--pixel); font-size: 10px; color: var(--gold); margin: 0 0 8px; }
+  .dialog .tag { display: inline-block; font-family: var(--mono); font-size: .78rem; background: var(--panel2); color: var(--cyan);
+                 padding: 1px 8px; margin: 0 6px 8px 0; }
+  .dialog p { margin: 0; }
+  .dialog .hint { position: absolute; right: 12px; bottom: 8px; font-family: var(--pixel); font-size: 7px; color: var(--muted);
+                  animation: blink 1.2s steps(2) infinite; }
+
+  /* terminals */
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .term { background: #05060f; border: 3px solid var(--line); padding: 14px 16px; font-family: var(--mono); font-size: .85rem;
+          white-space: pre-wrap; color: #d6d9ff; }
+  .term .t { display: block; font-family: var(--pixel); font-size: 8px; color: var(--gold); margin-bottom: 10px; }
+  .term .bad { color: var(--pink); } .term .good { color: var(--green); } .term .dim { color: #6b70a8; }
+  .subhead { font-family: var(--pixel); font-size: 10px; color: var(--cyan); margin: 26px 0 12px; line-height: 1.7; }
+
+  /* scoring */
+  .score { font-size: 1.3rem; letter-spacing: 3px; cursor: pointer; user-select: none; color: var(--gold); }
+
+  /* toast */
+  .toasts { position: fixed; right: 18px; bottom: 18px; z-index: 50; display: grid; gap: 8px; }
+  .toast { font-family: var(--pixel); font-size: 10px; background: #000; border: 3px solid var(--green); color: var(--green);
+           padding: 10px 14px; animation: up 2.4s forwards; }
+  .toast.big { border-color: var(--gold); color: var(--gold); font-size: 11px; }
+  @keyframes up { 0% { transform: translateY(20px); opacity: 0; } 10%, 80% { transform: none; opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
+
+  /* ending */
+  .ending { text-align: center; margin-top: 64px; padding: 40px 20px; background: var(--bg2); }
+  .ending h2 { font-family: var(--pixel); color: var(--gold); font-size: clamp(16px, 3vw, 26px); line-height: 1.6; margin: 0 0 14px;
+               text-shadow: 3px 3px 0 #b3401a; }
+  .ending .chain { font-family: var(--pixel); font-size: 9px; color: var(--cyan); line-height: 2; }
+  .ending p { color: var(--muted); }
+
+  @media (max-width: 860px) {
+    .hud-in { grid-template-columns: 1fr; gap: 8px; }
+    .path { grid-template-columns: repeat(3, 1fr); row-gap: 18px; }
+    .path::before { display: none; }
+    .pipeline { grid-template-columns: 1fr; justify-items: center; }
+    .arrow { transform: rotate(90deg); }
+    .duo { grid-template-columns: 1fr; }
+    section { padding: 20px 18px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HUD -->
+<div class="hud">
+  <div class="hud-in">
+    <div class="rank">RANK<b id="rank">Intern</b></div>
+    <div>
+      <div class="xpbar"><div class="xpfill" id="xpfill"></div><div class="xptext" id="xptext">0 / 1000 XP</div></div>
+    </div>
+    <div>
+      <div class="badges" id="badges"></div>
+      <button class="reset" id="reset" title="Start the quest again">↺ RESET</button>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <div class="title">
+    <div class="press">▶ PRESS START</div>
+    <h1>QUEST:<br>SHIP YOUR AI AGENT</h1>
+    <p>90 minutes. One ticket. Build an AI agent from scratch the way a real software team ships a feature:
+       plan it, branch it, build it, test it, review it, demo it.</p>
+  </div>
+
+  <!-- quest map -->
+  <div class="map px">
+    <h3>— QUEST MAP —</h3>
+    <div class="path" id="path"></div>
+  </div>
+
+  <!-- LEVEL 0 -->
+  <section id="job" class="px" data-lvl="0">
+    <div class="lvl-head"><span class="lvl-tag">LEVEL 0</span><span class="lvl-time">⏱ 15 MIN</span><span class="lvl-xp">+80 XP</span></div>
+    <h2>👩‍💻 What engineers actually do</h2>
+    <p class="brief">Writing code is only one part of the job. Most of it is deciding <i>what</i> to build,
+       building it with a team, and keeping it working.</p>
+    <div class="grid five">
+      <div class="item c1"><div class="ico">🖥️</div><h4>FRONTEND</h4><p>What users see and click: websites and apps.</p></div>
+      <div class="item c2"><div class="ico">⚙️</div><h4>BACKEND</h4><p>The logic behind the scenes: rules, calculations, data.</p></div>
+      <div class="item c3"><div class="ico">📨</div><h4>API</h4><p>How the frontend and backend talk to each other.</p></div>
+      <div class="item c4"><div class="ico">🗄️</div><h4>DATABASE</h4><p>Where data is stored and searched.</p></div>
+      <div class="item c5"><div class="ico">☁️</div><h4>CLOUD</h4><p>The servers that run it all and keep it online.</p></div>
+    </div>
+
+    <div class="subhead">🤖 AI ENGINEERING: TWO SKILL TREES</div>
+    <p class="brief">"Working in AI" usually means one of two paths. One <b>uses</b> AI models to build products;
+       the other <b>builds the models</b> themselves.</p>
+    <div class="trees">
+      <div class="tree applied">
+        <div class="tree-tag">PATH A · ★ MY JOB</div>
+        <div class="tree-ico">🛠️</div>
+        <h4>APPLIED AI ENGINEER</h4>
+        <p class="tree-sum">Takes an existing model (like GPT, Claude or qwen) and builds useful things with it.</p>
+        <ul>
+          <li><b>Builds:</b> AI agents, chatbots, tools, features inside real apps</li>
+          <li><b>Daily skills:</b> software engineering, APIs, prompts, tools, testing AI output</li>
+          <li><b>Big question:</b> "How do we make this AI useful, reliable and safe for our users?"</li>
+          <li><b>Way in:</b> Computer Science or Software Engineering degree, or strong coding skills</li>
+        </ul>
+        <div class="tree-today">🎮 This is what <b>you</b> do today.</div>
+      </div>
+      <div class="tree-or">OR</div>
+      <div class="tree research">
+        <div class="tree-tag">PATH B</div>
+        <div class="tree-ico">🧠</div>
+        <h4>AI RESEARCHER / ML ENGINEER</h4>
+        <p class="tree-sum">Creates and trains the models themselves, at labs like OpenAI, Anthropic, Google DeepMind and Meta.</p>
+        <ul>
+          <li><b>Builds:</b> new LLMs, trained on huge datasets with thousands of GPUs</li>
+          <li><b>Daily skills:</b> maths, statistics, Python, running experiments, reading research papers</li>
+          <li><b>Big question:</b> "How do we make the model itself smarter, faster or safer?"</li>
+          <li><b>Way in:</b> Maths, Computer Science or Physics degree, often a Master's or PhD</li>
+        </ul>
+        <div class="tree-today">📐 The maths you're starting in A-Levels (calculus, vectors, matrices, probability) is the core of this path.</div>
+      </div>
+    </div>
+    <div class="lore">Both paths need each other. Researchers make better models, and applied engineers turn them into
+       products people actually use. Lots of people start on one path and move to the other.</div>
+
+    <div class="subhead">🗓️ A NORMAL WEEK</div>
+    <div class="tw">
+    <table>
+      <tr><th>WHEN</th><th>WHAT HAPPENS</th><th>YOU'LL TRY IT IN…</th></tr>
+      <tr><td>Every morning</td><td><b>Stand-up</b>: a 15-min team call. What I did, what I'll do, what's blocking me.</td><td>Level 1</td></tr>
+      <tr><td>Planning</td><td>Work is split into <b>tickets</b> with clear "done when…" checklists.</td><td>Level 1</td></tr>
+      <tr><td>Before coding</td><td><b>Design</b>: sketch how the parts fit together.</td><td>Level 2</td></tr>
+      <tr><td>Most of the day</td><td><b>Build</b> on a Git branch, often with AI tools like Cursor.</td><td>Levels 3–5</td></tr>
+      <tr><td>Before merging</td><td><b>Tests</b> + a teammate's <b>code review</b> on a pull request.</td><td>Levels 6–7</td></tr>
+      <tr><td>End of sprint</td><td><b>Demo</b> to the team, then <b>deploy</b> to real users and watch the dashboards.</td><td>Boss level</td></tr>
+    </table>
+    </div>
+    <button class="complete">✔ COMPLETE LEVEL</button>
+  </section>
+
+  <!-- LEVEL 1 -->
+  <section id="ticket" class="px" data-lvl="1">
+    <div class="lvl-head"><span class="lvl-tag">LEVEL 1</span><span class="lvl-time">⏱ 5 MIN</span><span class="lvl-xp">+80 XP · +30 PER TASK</span></div>
+    <h2>🎫 Accept the quest</h2>
+    <p class="brief">Every piece of work starts as a ticket. Read it carefully: this is what "done" means.
+       Tick each box as you complete it during the quest.</p>
+    <div class="scroll">
+      <span class="id">HACK-1</span><span class="meta">🧑‍💻 Assignee: Ali · ⏱️ 60 min</span>
+      <h3>Build an AI agent that's useful or fun</h3>
+      <p><b>As a</b> user, <b>I want</b> an AI I can chat with that can actually <i>do</i> things,
+         <b>so that</b> it's more than just a chatbot.</p>
+      <b>Acceptance criteria (done when…):</b>
+      <ul id="criteria">
+        <li>It has a name and a personality<span class="x">+30 XP</span></li>
+        <li>It remembers the conversation<span class="x">+30 XP</span></li>
+        <li>It has at least 2 tools that it really uses<span class="x">+30 XP</span></li>
+        <li>Every tool has a test, and <code>make test</code> passes<span class="x">+30 XP</span></li>
+        <li>The code is committed on a branch and has been reviewed<span class="x">+30 XP</span></li>
+        <li>You can demo it and explain how it works<span class="x">+30 XP</span></li>
+      </ul>
+    </div>
+    <div class="subhead">🎯 CHOOSE YOUR CLASS</div>
+    <div class="featured">
+      <div class="feat-tag">★ RECOMMENDED · STARTER KIT READY</div>
+      <div class="feat-ico">💰</div>
+      <div>
+        <h4>FINTECH: FINNY THE FINANCE ADVISOR</h4>
+        <p>A money coach for teens, in RM. Python does the money maths: compound interest, savings goals,
+           50/30/20 budgets. The AI explains it in plain words.</p>
+        <p class="feat-cmd"><code>starter/finance_agent.py</code> · run with <code>make finance</code></p>
+        <p class="feat-rule">💡 The golden rule of fintech AI: <b>the AI talks, Python does the money maths.</b>
+           Nobody wants a bank that guesses.</p>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="item c2"><div class="ico">⚔️</div><h4>GAME MASTER</h4><p>Runs an adventure. Python rolls dice, tracks lives and inventory.</p></div>
+      <div class="item c6"><div class="ico">📚</div><h4>STUDY BUDDY</h4><p>Quizzes you, tracks your scores, predicts your grade.</p></div>
+      <div class="item c1"><div class="ico">🛒</div><h4>SHOPKEEPER</h4><p>Grimble the goblin sells items. Python tracks gold and stock.</p></div>
+      <div class="item c5"><div class="ico">💡</div><h4>YOUR OWN IDEA</h4><p>Anything. If it needs tools, it's a good idea.</p></div>
+    </div>
+    <div class="lore">Stand-up is where I say which ticket I'm on today. Tickets keep a whole team working on the right things,
+       without two people building the same feature.</div>
+    <button class="complete">✔ COMPLETE LEVEL</button>
+  </section>
+
+  <!-- LEVEL 2 -->
+  <section id="design" class="px" data-lvl="2">
+    <div class="lvl-head"><span class="lvl-tag">LEVEL 2</span><span class="lvl-time">⏱ 5 MIN</span><span class="lvl-xp">+80 XP</span></div>
+    <h2>📐 Study the map</h2>
+    <p class="brief">Engineers sketch before they code. This is the design for every AI agent, including Cursor.
+       <b>Click each box</b> (or use ← → keys).</p>
+    <div class="pipeline">
+      <div class="node" data-k="you"><span class="icon">🧑‍💻</span><b>YOU</b><small>type a message</small></div>
+      <div class="arrow">▶<small>text</small></div>
+      <div class="node" data-k="loop"><span class="icon">🔁</span><b>AGENT LOOP</b><small>your Python</small></div>
+      <div class="arrow">▶<small>JSON</small></div>
+      <div class="node" data-k="brain"><span class="icon">🧠</span><b>AI BRAIN</b><small>on my laptop</small></div>
+      <div class="arrow">▶<small>"run a tool"</small></div>
+      <div class="node" data-k="tools"><span class="icon">🔧</span><b>TOOLS</b><small>Python functions</small></div>
+      <div class="arrow">▶<small>result</small></div>
+      <div class="node" data-k="answer"><span class="icon">💬</span><b>ANSWER</b><small>back to you</small></div>
+    </div>
+    <p class="loopback">↺ THE LOOP REPEATS UNTIL THE AI STOPS ASKING FOR TOOLS</p>
+    <div class="dialog" id="detail"></div>
+    <p class="brief" style="margin-top:18px">✏️ <b>Your turn:</b> sketch your own agent on paper. What's its personality? Which 2 tools does it need?</p>
+    <div class="lore">Before a big feature we draw diagrams like this together, so everyone agrees on the plan before anyone writes code.
+       Changing a diagram takes 5 minutes; changing code can take weeks.</div>
+    <button class="complete">✔ COMPLETE LEVEL</button>
+  </section>
+
+  <!-- LEVEL 3 -->
+  <section id="git" class="px" data-lvl="3">
+    <div class="lvl-head"><span class="lvl-tag">LEVEL 3</span><span class="lvl-time">⏱ 5 MIN</span><span class="lvl-xp">+80 XP</span></div>
+    <h2>🌿 Create a save point</h2>
+    <p class="brief">Git is a save system for code. A branch is your own copy to experiment on without breaking everyone else's.</p>
+    <div class="duo">
+      <div class="term"><span class="t">🌿 START</span><span class="dim"># inside the ai-agent/starter folder</span>
+cd starter
+
+<span class="dim"># save the starting point</span>
+git init -b main
+git add .
+git commit -m "Starter code"
+
+<span class="dim"># your own branch for this ticket</span>
+git switch -c HACK-1-my-agent</div>
+      <div class="term"><span class="t">💾 SAVE AS YOU GO</span><span class="dim"># what did I change?</span>
+git diff
+
+<span class="dim"># save a checkpoint</span>
+git add .
+git commit -m "Add dice tool"
+
+<span class="dim"># broke something? load your save</span>
+git restore my_agent.py</div>
+    </div>
+    <div class="lore">Dozens of engineers change the same code every day. Branches mean nobody overwrites anyone else,
+       and every change has a history, so we always know who changed what and why.</div>
+    <button class="complete">✔ COMPLETE LEVEL</button>
+  </section>
+
+  <!-- LEVEL 4 -->
+  <section id="powerups" class="px" data-lvl="4">
+    <div class="lvl-head"><span class="lvl-tag">LEVEL 4</span><span class="lvl-time">⏱ 10 MIN</span><span class="lvl-xp">+80 XP</span></div>
+    <h2>⚡ Collect the power-ups</h2>
+    <p class="brief">Three quick levels. Each one unlocks an ability your agent needs.</p>
+    <div class="grid">
+      <div class="item c5"><div class="ico">🧠</div><h4>POWER-UP 1 · BRAIN</h4>
+        <p>Talk to the AI with one HTTP request and read the raw JSON. Which computer is the AI actually running on?</p>
+        <p class="cmd"><code>make level1</code></p></div>
+      <div class="item c1"><div class="ico">📜</div><h4>POWER-UP 2 · MEMORY</h4>
+        <p>Fix a chatbot that forgets your name. The AI remembers nothing: your code re-sends the whole chat every time.</p>
+        <p class="cmd"><code>make level2</code></p></div>
+      <div class="item c6"><div class="ico">🔧</div><h4>POWER-UP 3 · TOOLS</h4>
+        <p>Write the 2 lines that run the tool the AI asked for. The AI can't run code. It asks, and your code runs it.</p>
+        <p class="cmd"><code>make level3</code></p></div>
+    </div>
+    <div class="subhead">🔬 SIDE QUEST: TAKE THE CALCULATOR AWAY</div>
+    <div class="duo">
+      <div class="term"><span class="t">❌ NO TOOLS</span><span class="dim">You: what is 48291 * 7317?</span>
+AI: <span class="bad">347193587</span>
+<span class="dim"># Real output from a small 3B model. Wrong by 6 million!
+# A language model predicts digits that "look right".</span></div>
+      <div class="term"><span class="t">✅ WITH THE CALCULATE TOOL</span><span class="dim">You: what is 48291 * 7317?</span>
+   🔧 calculate({'expression': '48291 * 7317'})
+      -> 353345247
+AI: The result is <span class="good">353345247</span>
+<span class="dim"># Exact, every time.</span></div>
+    </div>
+    <button class="complete">✔ COMPLETE LEVEL</button>
+  </section>
+
+  <!-- LEVEL 5 -->
+  <section id="hack" class="px" data-lvl="5">
+    <div class="lvl-head"><span class="lvl-tag">LEVEL 5</span><span class="lvl-time">⏱ 25 MIN</span><span class="lvl-xp">+80 XP</span></div>
+    <h2>🛠️ Build your agent</h2>
+    <p class="brief">Open <code>starter/my_agent.py</code>. Only change the parts marked ✏️. Run it with <code>make hack</code>.</p>
+    <div class="grid">
+      <div class="item c4"><div class="ico">🎭</div><h4>✏️ 1 · WHO IS IT?</h4><p>Give it a <code>NAME</code> and a <code>PERSONALITY</code>: its job, its rules, how it talks.</p></div>
+      <div class="item c2"><div class="ico">🔧</div><h4>✏️ 2 · WHAT CAN IT DO?</h4><p>Write Python functions for its tools. Python does the real work; the AI just decides when.</p></div>
+      <div class="item c1"><div class="ico">📋</div><h4>✏️ 3 · THE MENU</h4><p>Add each tool to <code>TOOLS</code> with a clear description. The AI picks tools <b>only</b> from these.</p></div>
+    </div>
+    <div class="lore">I use AI tools like Cursor every day too. The skill isn't typing code fast. It's knowing what to build,
+       checking what the AI wrote, and making sure it keeps working. <b>Commit every time something works!</b></div>
+    <button class="complete">✔ COMPLETE LEVEL</button>
+  </section>
+
+  <!-- LEVEL 6 -->
+  <section id="test" class="px" data-lvl="6">
+    <div class="lvl-head"><span class="lvl-tag">LEVEL 6</span><span class="lvl-time">⏱ 7 MIN</span><span class="lvl-xp">+80 XP</span></div>
+    <h2>🧪 Find the bugs</h2>
+    <p class="brief">The AI gives a different answer every time, so you can't test it exactly. But your tools are normal
+       Python, so you can test them properly.</p>
+    <div class="duo">
+      <div class="term"><span class="t">🧪 TEST_MY_AGENT.PY</span>def test_flip_coin_gives_heads_or_tails():
+    for _ in range(100):
+        assert flip_coin() in ("heads", "tails")
+
+<span class="dim"># ✏️ Write one for YOUR tool.
+# What could break it? 0? A negative number? Empty text?</span></div>
+      <div class="term"><span class="t">▶ MAKE TEST</span>test_flip_coin_gives_heads_or_tails <span class="good">PASSED</span>
+test_every_tool_has_a_description <span class="good">PASSED</span>
+test_my_dice_tool <span class="bad">FAILED</span>  <span class="dim">← bug found!</span>
+
+<span class="good">A failing test is a WIN:
+you found the bug, not your users.</span></div>
+    </div>
+    <div class="lore">Every change runs thousands of tests automatically (that's called <b>CI</b>) before it can be merged.
+       If one fails, the change is blocked.</div>
+    <button class="complete">✔ COMPLETE LEVEL</button>
+  </section>
+
+  <!-- LEVEL 7 -->
+  <section id="review" class="px" data-lvl="7">
+    <div class="lvl-head"><span class="lvl-tag">LEVEL 7</span><span class="lvl-time">⏱ 8 MIN</span><span class="lvl-xp">+80 XP</span></div>
+    <h2>👀 Party review</h2>
+    <p class="brief">Nobody merges their own code without a second pair of eyes. Show your <code>git diff main</code> and walk your reviewer through it.</p>
+    <div class="grid">
+      <div class="item c5"><div class="ico">❓</div><h4>THE REVIEWER ASKS</h4><p>"What does this line do?" "What if the AI sends a weird value?" "Is this description clear?"</p></div>
+      <div class="item c6"><div class="ico">💬</div><h4>GOOD REVIEWS ARE KIND</h4><p>Questions and suggestions, not "this is wrong". Everyone's code gets comments, even seniors'.</p></div>
+      <div class="item c3"><div class="ico">✅</div><h4>MERGE IT</h4><p><code>git switch main</code><br><code>git merge HACK-1-my-agent</code></p></div>
+    </div>
+    <div class="lore">This is a <b>pull request</b>. I review my teammates' code most days, and they review mine.
+       It's how we catch bugs, share knowledge and keep the code readable.</div>
+    <button class="complete">✔ COMPLETE LEVEL</button>
+  </section>
+
+  <!-- BOSS -->
+  <section id="demo" class="px" data-lvl="8">
+    <div class="lvl-head"><span class="lvl-tag" style="background:var(--pink)">BOSS LEVEL</span><span class="lvl-time">⏱ 10 MIN</span><span class="lvl-xp">+80 XP</span></div>
+    <h2>🚀 Demo day</h2>
+    <p class="brief">3 minutes: show it working, explain how it works, and say one thing you'd build next.</p>
+    <div class="tw">
+    <table>
+      <tr><th>JUDGING</th><th>WHAT WE'RE LOOKING FOR</th><th>SCORE (CLICK)</th></tr>
+      <tr><td>🎫 Ticket</td><td>Every acceptance criterion ticked</td><td class="score">☆☆☆</td></tr>
+      <tr><td>🔧 Tools</td><td>The AI really uses them, and they make it better</td><td class="score">☆☆☆</td></tr>
+      <tr><td>🎉 Fun / useful</td><td>Would someone actually want to use it?</td><td class="score">☆☆☆</td></tr>
+      <tr><td>🧠 Explain it</td><td>Can you explain the agent loop in your own words?</td><td class="score">☆☆☆</td></tr>
+      <tr><td>🧪 Engineering</td><td>Tests pass, commits are clear, review done</td><td class="score">☆☆☆</td></tr>
+    </table>
+    </div>
+    <div class="lore">After the demo, code is <b>deployed</b> to real users. Then we watch dashboards and alerts to make sure
+       it keeps working, and the next ticket starts. That's the cycle, every sprint.</div>
+    <button class="complete">✔ DEFEAT THE BOSS</button>
+  </section>
+
+  <div class="ending px">
+    <h2>🏆 QUEST COMPLETE</h2>
+    <div class="chain">TICKET ▶ DESIGN ▶ BRANCH ▶ BUILD ▶ TEST ▶ REVIEW ▶ DEMO</div>
+    <p>That's a software engineer's week, in 90 minutes. GG!</p>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+  /* ---------- quest data ---------- */
+  const LEVELS = [
+    { id: "job", icon: "👩‍💻", name: "THE JOB", min: 15 },
+    { id: "ticket", icon: "🎫", name: "TICKET", min: 5 },
+    { id: "design", icon: "📐", name: "DESIGN", min: 5 },
+    { id: "git", icon: "🌿", name: "BRANCH", min: 5 },
+    { id: "powerups", icon: "⚡", name: "POWER-UPS", min: 10 },
+    { id: "hack", icon: "🛠️", name: "HACK", min: 25 },
+    { id: "test", icon: "🧪", name: "TEST", min: 7 },
+    { id: "review", icon: "👀", name: "REVIEW", min: 8 },
+    { id: "demo", icon: "🚀", name: "DEMO", min: 10 },
+  ];
+  const RANKS = [[0, "Intern"], [200, "Junior Dev"], [450, "Engineer"], [700, "Senior Engineer"], [950, "Tech Lead"]];
+  const LEVEL_XP = 80, TASK_XP = 30, TICKET_BONUS = 100, MAX_XP = 1000;
+  const KEY = "ai-hackathon-quest";
+
+  let state = JSON.parse(localStorage.getItem(KEY) || "null") || { levels: [], tasks: [], bonus: false };
+  const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+
+  const xp = () => state.levels.length * LEVEL_XP + state.tasks.length * TASK_XP + (state.bonus ? TICKET_BONUS : 0);
+  const rankFor = (n) => RANKS.filter(([t]) => n >= t).pop()[1];
+
+  function toast(msg, big) {
+    const t = document.createElement("div");
+    t.className = "toast" + (big ? " big" : "");
+    t.textContent = msg;
+    document.getElementById("toasts").appendChild(t);
+    setTimeout(() => t.remove(), 2500);
+  }
+
+  /* ---------- render ---------- */
+  const path = document.getElementById("path");
+  const badges = document.getElementById("badges");
+  LEVELS.forEach((l, i) => {
+    path.insertAdjacentHTML("beforeend",
+      `<a class="stop" href="#${l.id}" data-i="${i}"><div class="dot">${l.icon}</div>
+       <span class="lbl">${i === 8 ? "BOSS" : "LV " + i}<br>${l.name}</span><span class="min">${l.min} min</span></a>`);
+    badges.insertAdjacentHTML("beforeend", `<div class="badge" data-i="${i}" title="${l.name}">${l.icon}</div>`);
+  });
+
+  function render() {
+    const n = xp();
+    document.getElementById("xpfill").style.width = Math.min(100, n / MAX_XP * 100) + "%";
+    document.getElementById("xptext").textContent = `${n} / ${MAX_XP} XP`;
+    document.getElementById("rank").textContent = rankFor(n);
+    const next = LEVELS.findIndex((_, i) => !state.levels.includes(i));
+    document.querySelectorAll(".stop").forEach(s => {
+      const i = +s.dataset.i;
+      s.classList.toggle("done", state.levels.includes(i));
+      s.classList.toggle("next", i === next);
+    });
+    document.querySelectorAll(".badge").forEach(b => b.classList.toggle("got", state.levels.includes(+b.dataset.i)));
+    document.querySelectorAll("section[data-lvl]").forEach(sec => {
+      const done = state.levels.includes(+sec.dataset.lvl);
+      sec.classList.toggle("cleared", done);
+      const btn = sec.querySelector(".complete");
+      btn.disabled = done;
+      if (done) btn.textContent = "★ LEVEL CLEARED";
+    });
+    document.querySelectorAll("#criteria li").forEach((li, i) => li.classList.toggle("done", state.tasks.includes(i)));
+  }
+
+  function gain(amount, before) {
+    const after = xp();
+    toast(`+${amount} XP`);
+    if (rankFor(after) !== rankFor(before)) setTimeout(() => toast(`⬆ RANK UP: ${rankFor(after).toUpperCase()}`, true), 500);
+  }
+
+  /* ---------- interactions ---------- */
+  document.querySelectorAll("section[data-lvl] .complete").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const sec = btn.closest("section"), i = +sec.dataset.lvl;
+      if (state.levels.includes(i)) return;
+      const before = xp();
+      state.levels.push(i); save(); render(); gain(LEVEL_XP, before);
+      setTimeout(() => toast(`🏅 BADGE: ${LEVELS[i].name}`, true), 300);
+      const nextSec = document.querySelector(`section[data-lvl="${i + 1}"]`);
+      if (nextSec) setTimeout(() => nextSec.scrollIntoView(), 900);
+    });
+  });
+
+  document.querySelectorAll("#criteria li").forEach((li, i) => {
+    li.addEventListener("click", () => {
+      const before = xp();
+      if (state.tasks.includes(i)) { state.tasks = state.tasks.filter(t => t !== i); state.bonus = false; save(); render(); return; }
+      state.tasks.push(i);
+      let bonus = 0;
+      if (state.tasks.length === 6 && !state.bonus) { state.bonus = true; bonus = TICKET_BONUS; }
+      save(); render(); gain(TASK_XP, before);
+      if (bonus) setTimeout(() => toast(`🎫 TICKET CLOSED! +${TICKET_BONUS} XP`, true), 600);
+    });
+  });
+
+  document.getElementById("reset").addEventListener("click", () => {
+    if (!confirm("Reset all XP and progress?")) return;
+    state = { levels: [], tasks: [], bonus: false }; save(); render(); scrollTo(0, 0);
+  });
+
+  document.querySelectorAll(".score").forEach(td => {
+    let n = 0;
+    td.addEventListener("click", () => { n = (n + 1) % 4; td.textContent = "★".repeat(n) + "☆".repeat(3 - n); });
+  });
+
+  /* ---------- design diagram ---------- */
+  const info = {
+    you: { title: "🧑‍💻 YOU", tags: ["input()"],
+      text: "You type a message. To the AI, everything is text, including the personality and rules you give it." },
+    loop: { title: "🔁 AGENT LOOP", tags: ["my_agent.py", "Python"],
+      text: "The boss. It keeps the conversation in a list (the AI's 'memory'), sends it to the brain, runs any tools the AI asks for, and repeats until the AI gives a final answer." },
+    brain: { title: "🧠 AI BRAIN", tags: ["Ollama", "qwen2.5:3b", "HTTP + JSON"],
+      text: "A language model running in Ollama on my laptop. Your code talks to it with an HTTP request over the Wi-Fi, just like any app talks to a backend server. It predicts what comes next: either an answer, or a request to use a tool." },
+    tools: { title: "🔧 TOOLS", tags: ["Python functions"],
+      text: "The AI only sees each tool's name and description, like a menu. It can't run them. It asks, and your loop runs the function and sends back the result. Cursor's tools are 'read file', 'edit file' and 'run terminal'." },
+    answer: { title: "💬 ANSWER", tags: ["print()"],
+      text: "When the AI stops asking for tools, the loop ends and you get its final reply, built on real results from your code." },
+  };
+  const nodes = [...document.querySelectorAll(".node")];
+  let current = 0;
+  function show(i) {
+    current = (i + nodes.length) % nodes.length;
+    nodes.forEach((n, j) => n.classList.toggle("active", j === current));
+    const d = info[nodes[current].dataset.k];
+    document.getElementById("detail").innerHTML =
+      `<h4>${d.title}</h4>${d.tags.map(t => `<span class="tag">${t}</span>`).join("")}<p>${d.text}</p><span class="hint">▶ CLICK NEXT BOX</span>`;
+  }
+  nodes.forEach((n, i) => n.addEventListener("click", () => show(i)));
+  document.addEventListener("keydown", e => {
+    if (e.key === "ArrowRight") show(current + 1);
+    if (e.key === "ArrowLeft") show(current - 1);
+  });
+  show(0);
+  render();
+</script>
+</body>
+</html>
