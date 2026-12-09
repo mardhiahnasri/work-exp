@@ -1,66 +1,35 @@
 # AI Agent Mini Hackathon (90 min)
 
-A mini sprint that follows a software engineer's real week: ticket → design → branch → build → test → review → demo.
-The thing Ali builds is an AI agent that uses a small model (`qwen2.5:3b`) running in Ollama on your laptop.
-Ali's laptop can use it over the Wi-Fi (see below), so his laptop doesn't need the model.
-Present from `../overview.html`, which has one section per phase.
+A mini sprint that follows a software engineer's real week: ticket → design → build → test → review → demo.
+The thing Ali builds is an AI agent that uses OpenAI (`gpt-4.1-mini`). The key lives in `.env`, which `make setup` writes.
+Present from `../overview.html`, which has one section per phase. Your speaking notes are in `../SCRIPT.md`.
 
-- `starter/`: Ali's copy. Levels 1–4 have gaps to fill in. `my_agent.py` is the hackathon template, and `test_my_agent.py` holds its tests.
-- `solution/`: finished levels 1–4. `level4_dungeon.py` is a complete example agent.
+- `starter/`: Ali's copy, with gaps to fill in. `solution/`: the finished versions.
+- **Power-ups 1–3** (`level1`–`level3`) show what's under the hood: plain HTTP requests to OpenAI, and the agent loop
+  written by hand.
+- **Level 4, Finny and the hackathon template** use the **OpenAI Agents SDK**, which runs that same loop for you.
+  The story for Ali: *"now you know how it works, here's the tool real teams use."*
 - **💰 Fintech track (recommended, Ali likes fintech):** `finance_agent.py` is *Finny*, a finance coach for teens in RM.
-  The starter version has one working tool (`compound_interest`); Ali writes `savings_plan` and `budget_split` and adds tests in
-  `test_finance_agent.py`. Run with `make finance` (finished version: `make finance DIR=solution`).
+  The starter version has one working tool (`compound_interest`). Ali writes `savings_plan` and `budget_split` and adds tests in
+  `test_finance_agent.py`. Run it with `make finance` (finished version: `make finance DIR=solution`).
+- Other ideas: `my_agent.py` is a blank template (`make hack`), tested by `test_my_agent.py`.
 
 ## The day before
 
 ```bash
 cd ~/Development/work-exp/ai-agent
-make setup                      # local backup model (~2 GB), already done on this laptop
-make check                      # should say: Using qwen2.5:3b on this laptop: OK
-make level3 DIR=solution        # practice run
-make hack && make test          # check the template works
-rm -rf starter/.git             # so Ali starts Git from scratch
+make check                      # should say: Using gpt-4.1-mini on OpenAI: OK
+make finance DIR=solution       # practice run
+make test DIR=solution          # 7 tests pass
 ```
 
-## If Ali uses a different laptop: your laptop is his AI server
+To use a different model, add `OPENAI_MODEL=...` to `.env`.
 
-His laptop doesn't need Ollama or the model. It sends its requests to your laptop over the office Wi-Fi.
+## On Ali's laptop (Windows with Ubuntu in WSL)
 
-**On your laptop** (allow other machines to connect; undo after the session):
-
-```bash
-sudo systemctl edit ollama        # add these 2 lines in the editor, then save:
-#   [Service]
-#   Environment="OLLAMA_HOST=0.0.0.0"
-sudo systemctl restart ollama
-hostname -I                       # your IP on the office Wi-Fi, e.g. 192.168.1.20
-```
-
-**On Ali's laptop** (Windows with Ubuntu in WSL). Everything below runs in the **Ubuntu (WSL) terminal**, not PowerShell.
-
-1. On **your** laptop, share the zip (it's in `work-exp/share/`):
-   ```bash
-   cd ~/Development/work-exp/share && python3 -m http.server 8000     # Ctrl+C when he's downloaded it
-   ```
-2. On **his** laptop, in Ubuntu (WSL):
-   ```bash
-   sudo apt update && sudo apt install -y make python3-venv          # one-off, if missing
-   cd ~ && curl -O http://<your IP>:8000/ai-agent.zip
-   python3 -m zipfile -e ai-agent.zip . && cd ai-agent
-   make client SERVER=<your IP>     # creates .venv, installs packages, writes .env, then tests
-   ```
-   It should end with `Using qwen2.5:3b on http://<your IP>:11434: OK`. After that, every `make` command works as on your laptop.
-3. **Cursor:** keep the files inside WSL (`~/ai-agent`), not on `C:`. From the WSL terminal run `cursor .`,
-   or in Cursor use *Connect to WSL*, so Cursor edits the same files that `make` runs.
-
-**Test this at the office beforehand.** Some office networks block laptops from talking to each other.
-If it's blocked, the fallback is Ali coding on your laptop.
-
-**After the session**, turn sharing off: `sudo systemctl revert ollama && sudo systemctl restart ollama`.
-While it's on, anyone on the same Wi-Fi can use your Ollama.
-
-Something worth pointing out to Ali: this is exactly frontend/backend. His laptop is the client, yours is the server,
-and they talk over the network with HTTP and JSON.
+See `../START.md` section 2. In short: download the zip from your laptop, unzip it, then `make setup` and paste the key.
+Keep the files inside WSL (`~/ai-agent`), not on `C:`, and open them with `cursor .` from the WSL terminal.
+After the session: `make forget-key`.
 
 ## Run sheet
 
@@ -69,11 +38,10 @@ and they talk over the network with HTTP and JSON.
 | 0–15 | 👩‍💻 The job | You explain what software engineers do and walk through a normal week | (page section 0) |
 | 15–20 | 🎫 Ticket | Reads HACK-1, picks a track | |
 | 20–25 | 📐 Design | Clicks through the agent diagram, sketches his own agent on paper | |
-| 25–30 | 🌿 Branch | `git init`, first commit, `git switch -c HACK-1-my-agent` | in `starter/` |
-| 30–40 | ⚡ Power-ups | Runs level 1 (reads the raw JSON), fixes level 2's memory, fills in level 3's 2 lines | `make level1/2/3` |
-| 40–65 | 🛠️ Hack | Personality + 2 tools in `my_agent.py`. Commits whenever something works | `make hack` |
+| 25–35 | ⚡ Power-ups | Runs level 1 (reads the raw JSON), fixes level 2's memory, fills in level 3's 2 lines | `make level1/2/3` |
+| 35–65 | 🛠️ Hack | Writes 2 tools in `finance_agent.py` (or personality + tools in `my_agent.py`) | `make finance` |
 | 65–72 | 🧪 Test | Writes a test for each of his tools | `make test` |
-| 72–80 | 👀 Review | Walks you through `git diff`, you leave comments, he merges | |
+| 72–80 | 👀 Review | Walks you through his code in Cursor, you ask questions | |
 | 80–90 | 🚀 Demo | 3-minute demo, you score it on the page | |
 
 **If you're running behind:** shorten the power-ups. Show level 1 and level 2 from `DIR=solution`, and only have Ali do level 3,
@@ -81,21 +49,24 @@ since the agent loop is the core idea. Don't cut tests or review: they're what m
 
 ## Things to say along the way
 
-- **Tokens:** level 1 prints tokens per second. The model predicts one word-piece at a time, and that's all it does.
-- **Tools and maths:** without the `calculate` tool, the model said `347193587`, but the right answer is `353345247`.
-- **Tool descriptions are prompts:** the AI picks tools only from their descriptions. Make one vague and see what happens.
-- **Small vs. big model:** this one has 3 billion parameters and runs on a laptop CPU. Cursor's models are about 100× bigger, but the loop is the same.
+- **Tokens:** level 1 prints the `usage` from the raw JSON. The model predicts one word-piece (token) at a time, and that's
+  all it does. OpenAI charges per token.
+- **API keys:** the key is like a password that costs money. It lives in `.env`, never in the code or on GitHub.
+- **Tools and maths:** without the `calculate` tool, GPT-4.1-mini answered `48291 * 7317` wrong 3 times out of 3, with a
+  different wrong number each time (right answer: `353345247`). The unfinished starter of level 3 also makes one up.
+- **Tool descriptions are prompts:** with the SDK, the AI reads each function's **docstring** to decide when to use it.
+  Make one vague and see what happens.
+- **SDK vs. by hand:** Power-up 3 is the loop by hand; `Runner.run_sync` in the SDK does the same thing. Cursor runs this loop too.
 - **Why we can't test the AI exactly:** it gives a different answer each time, so we test the code around it. That's real engineering judgement.
-
-- **Fintech (with the Finny track):** the AI must never do the money maths itself. A real test found the AI
-  correctly *calling* `budget_split` but then swapping the numbers in its reply. Fix: simpler tool output
+- **Fintech (with the Finny track):** the AI must never do the money maths itself. In an earlier test, a small model
+  correctly *called* `budget_split` but then swapped the numbers in its reply. Fix: simpler tool output
   (`needs`/`wants`/`savings`) + re-test. Good story: *"the code was right, the AI still got it wrong"*.
   Also why Finny says *"education, not financial advice"*: AI products in finance have rules too.
 
 ## If something goes wrong
 
-- **`Connection refused` (local mode):** Ollama isn't running. Start it with `ollama serve`.
-- **First reply is slow (~10 s):** the model is loading into memory. Later replies are faster.
-- **The AI ignores a tool or makes up a result:** small models do this. Good discussion point: move the rule into Python,
+- **`401 Unauthorized`:** the key in `.env` is wrong. `make forget-key`, then `make setup`.
+- **`429`:** spending limit or rate limit hit. Check billing on platform.openai.com.
+- **The AI ignores a tool or makes up a result:** good discussion point. Move the rule into Python,
   as `skill_check` does in `level4_dungeon.py`.
 - **Level 3 prints `not implemented yet`:** that's the TODO he still needs to fill in.

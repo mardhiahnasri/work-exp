@@ -1,7 +1,7 @@
 """🧪 Money maths must be EXACT, so it's perfect for tests.  make test"""
 import pytest
 
-from finance_agent import TOOLS, budget_split, compound_interest, savings_plan
+from finance_agent import finny, budget_split, compound_interest, savings_plan
 
 
 def test_no_interest_just_adds_up():
@@ -18,8 +18,9 @@ def test_interest_is_never_negative_for_positive_rates():
 
 
 def test_every_tool_has_a_description():
-    for name, (func, schema) in TOOLS.items():
-        assert len(schema["function"]["description"]) > 10, f"{name} needs a better description"
+    # The AI picks tools ONLY from their docstrings, so a missing one is a bug.
+    for tool in finny.tools:
+        assert len(tool.description) > 10, f"{tool.name} needs a docstring"
 
 
 # ✏️ TODO: when you've written savings_plan and budget_split, test them here.

@@ -27,13 +27,13 @@ while True:
             break
         for call in calls:
             name = call["function"]["name"]
-            args = call["function"]["arguments"]
+            args = json.loads(call["function"]["arguments"])
             func = TOOLS[name][0]
             try:
                 result = func(**args)
             except Exception as e:
                 result = f"ERROR: {e}"
             print(f"   🔧 AI asked to run {name}({args}) -> {result}")
-            messages.append({"role": "tool", "tool_name": name, "content": json.dumps(result)})
+            messages.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps(result)})
 
     print("AI:", reply["content"], "\n")

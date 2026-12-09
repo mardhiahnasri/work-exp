@@ -1,13 +1,12 @@
-"""💰 HACKATHON TRACK: Finny, a mini finance advisor.
+"""💰 HACKATHON TRACK: Finny, a mini finance advisor, built with the OpenAI Agents SDK.
 Run it with:  make finance
-Only change the parts marked ✏️. The compound_interest tool already works: try it first!
 
 The golden rule of fintech AI: the AI talks, PYTHON does the money maths.
 A language model guessing your savings is a bug. A tested Python function is a product.
 """
-import json
+from agents import Agent, Runner, function_tool
 
-from brain import think
+from brain import MODEL, show_tool_calls
 
 NAME = "Finny"
 PERSONALITY = (
@@ -19,10 +18,17 @@ PERSONALITY = (
 )
 
 
-# ─── Tools: real Python money maths ───
+# ─── Tools: real Python money maths. The docstring is what the AI reads to decide when to use it. ───
 def compound_interest(start_amount: float, yearly_rate_percent: float, years: int,
                       monthly_deposit: float = 0) -> dict:
-    """How much savings grow with interest, compounded monthly."""
+    """Calculate how savings grow with interest over time, e.g. 'RM1000 at 4% for 10 years'.
+
+    Args:
+        start_amount: money saved at the start, in RM
+        yearly_rate_percent: interest rate per year, e.g. 4 for 4%
+        years: how many years to save for
+        monthly_deposit: extra money added every month, in RM
+    """
     r = yearly_rate_percent / 100 / 12
     months = int(years) * 12
     if r == 0:
@@ -37,6 +43,7 @@ def compound_interest(start_amount: float, yearly_rate_percent: float, years: in
 
 # ✏️ TODO 1: savings_plan(goal, months, already_saved=0)
 #    How much to save each month to reach a goal?  Return {"save_per_month": ..., "still_needed": ...}
+#    Give it a docstring like compound_interest's: that's what the AI reads.
 #    What should happen if months is 0?
 
 # ✏️ TODO 2: budget_split(monthly_income)
@@ -45,54 +52,30 @@ def compound_interest(start_amount: float, yearly_rate_percent: float, years: in
 # BONUS: a loan / "buy now pay later" calculator. How much does RM2000 at 18% a year really cost?
 
 
-# ─── The menu: the AI picks tools ONLY from these descriptions ───
-def tool(func, description, params=None, required=None):
-    return func, {"type": "function", "function": {
-        "name": func.__name__, "description": description,
-        "parameters": {"type": "object", "properties": params or {}, "required": required or []}}}
-
-
-NUM = {"type": "number"}
-TOOLS = dict([
-    ("compound_interest", tool(compound_interest,
-        "Calculate how savings grow with interest over time (e.g. 'RM1000 at 4% for 10 years').",
-        {"start_amount": NUM, "yearly_rate_percent": NUM, "years": {"type": "integer"}, "monthly_deposit": NUM},
-        ["start_amount", "yearly_rate_percent", "years"])),
-    # ✏️ TODO 3: add savings_plan and budget_split to the menu, with clear descriptions
-])
-
-
-# ─── The agent loop (same as Power-up 3) ───
-def run_tools(calls):
-    for call in calls:
-        name, args = call["function"]["name"], call["function"]["arguments"]
-        try:
-            result = TOOLS[name][0](**args)
-        except Exception as e:
-            result = f"ERROR: {e}"
-        print(f"   🧮 {name}({args}) -> {result}")
-        messages.append({"role": "tool", "tool_name": name, "content": json.dumps(result)})
+# ─── The agent: name + personality + tools. The SDK runs the agent loop for you. ───
+finny = Agent(
+    name=NAME,
+    model=MODEL,
+    instructions=PERSONALITY,
+    tools=[
+        function_tool(compound_interest),
+        # ✏️ TODO 3: add your new tools here, e.g. function_tool(savings_plan)
+    ],
+)
 
 
 def main():
-    messages.append({"role": "system", "content": PERSONALITY})
-    menu = [schema for _, schema in TOOLS.values()]
-    print(f"💰 {NAME} is online ({len(TOOLS)} tools). Try:")
+    print(f"💰 {NAME} is online ({len(finny.tools)} tools). Type 'quit' to leave. Try:")
     print("   'I get RM400 allowance a month, how should I split it?'")
     print("   'I want a RM3500 laptop in 8 months and have RM500. How much per month?'")
     print("   'If I invest RM1000 at 5% for 10 years and add RM100 a month, what do I get?'\n")
+    history = []                                   # memory (Power-up 2)
     while (text := input("You: ")).lower() != "quit":
-        messages.append({"role": "user", "content": text})
-        while True:
-            reply = think(messages, tools=menu)
-            messages.append(reply)
-            if not reply.get("tool_calls"):
-                break
-            run_tools(reply["tool_calls"])
-        print(f"{NAME}:", reply["content"], "\n")
+        result = Runner.run_sync(finny, history + [{"role": "user", "content": text}])
+        show_tool_calls(result, "🧮")              # the tools Finny used (Power-up 3)
+        history = result.to_input_list()
+        print(f"{NAME}:", result.final_output, "\n")
 
-
-messages: list[dict] = []
 
 if __name__ == "__main__":
     main()

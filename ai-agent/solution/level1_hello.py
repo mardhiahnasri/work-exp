@@ -8,17 +8,16 @@ from dotenv import find_dotenv, load_dotenv
 
 question = "In one sentence, what are you?"
 
-# Where is the AI? On this laptop, unless .env says another laptop (OLLAMA_HOST)
-load_dotenv(find_dotenv())
-url = os.environ.get("OLLAMA_HOST", "http://localhost:11434") + "/api/chat"
+load_dotenv(find_dotenv())  # reads OPENAI_API_KEY from the .env file (never put keys in code!)
+url = "https://api.openai.com/v1/chat/completions"
 
 start = time.time()
 resp = requests.post(
     url,
+    headers={"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}"},
     json={
-        "model": "qwen2.5:3b",
+        "model": os.environ.get("OPENAI_MODEL", "gpt-4.1-mini"),
         "messages": [{"role": "user", "content": question}],
-        "stream": False,
     },
 )
 resp.raise_for_status()
@@ -27,7 +26,7 @@ seconds = time.time() - start
 
 print(f"SENT TO: {url}\n")
 print("RAW JSON FROM THE AI:")
-print(json.dumps(data, indent=2)[:600])
-print("\nJUST THE ANSWER:", data["message"]["content"])
-tokens = data["eval_count"]
+print(json.dumps(data, indent=2)[:900])
+print("\nJUST THE ANSWER:", data["choices"][0]["message"]["content"])
+tokens = data["usage"]["completion_tokens"]
 print(f"\nTook {seconds:.1f}s, generated {tokens} tokens ({tokens / seconds:.1f} tokens/second)")

@@ -28,17 +28,22 @@ def calculate(expression: str) -> float:
 
 
 def skill_check(action: str) -> dict:
-    """Python decides if an action works, so the AI can't cheat."""
+    """Decide if a risky action (attack, jump, sneak, escape...) succeeds. You MUST obey the result.
+
+    Python decides, not the AI, so the AI can't cheat.
+    """
     roll = random.randint(1, 20)
     return {"action": action, "roll": roll, "result": "SUCCESS" if roll >= 10 else "FAIL"}
 
 
 def add_item(item: str) -> str:
+    """Put an item in the player's inventory."""
     INVENTORY.append(item)
     return f"Added {item}. Inventory: {INVENTORY}"
 
 
 def show_inventory() -> list[str]:
+    """List what the player is carrying."""
     return INVENTORY
 
 

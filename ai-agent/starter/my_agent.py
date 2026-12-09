@@ -1,16 +1,17 @@
-"""🏆 HACKATHON: build your own AI agent.
+"""🏆 HACKATHON: build your own AI agent with the OpenAI Agents SDK.
 Run it with:  make hack
 
 You have everything you unlocked today:
-  🧠 brain   -> think()            (Power-up 1)
-  📜 memory  -> the messages list  (Power-up 2)
-  🔧 tools   -> Python functions   (Power-up 3)
-Only change the parts marked ✏️. The agent loop at the bottom already works.
+  🧠 brain   -> the AI model             (Power-up 1)
+  📜 memory  -> the history list         (Power-up 2)
+  🔧 tools   -> Python functions         (Power-up 3)
+The SDK runs the agent loop from Power-up 3 for you. Only change the parts marked ✏️.
 """
-import json
 import random
 
-from brain import think
+from agents import Agent, Runner, function_tool
+
+from brain import MODEL, show_tool_calls
 
 # ✏️ 1. WHO IS YOUR AGENT?  Name, personality, job, rules.
 NAME = "Agent"
@@ -21,51 +22,34 @@ PERSONALITY = (
 
 
 # ✏️ 2. WHAT CAN IT DO?  Write normal Python functions. Python does the real work.
+#       The docstring (the text in """ quotes) is what the AI reads to decide when to use it.
 def flip_coin() -> str:
+    """Flip a coin. Returns heads or tails."""
     return random.choice(["heads", "tails"])
 
 
-# ✏️ 3. THE MENU: the AI chooses tools ONLY from these descriptions, so write them well.
-def tool(func, description, params=None, required=None):
-    return func, {"type": "function", "function": {
-        "name": func.__name__, "description": description,
-        "parameters": {"type": "object", "properties": params or {}, "required": required or []}}}
+# ✏️ 3. THE MENU: add each tool here. The AI can only use tools on this list.
+agent = Agent(
+    name=NAME,
+    model=MODEL,
+    instructions=PERSONALITY,
+    tools=[
+        function_tool(flip_coin),
+        # function_tool(my_tool),
+    ],
+)
 
 
-TOOLS = dict([
-    ("flip_coin", tool(flip_coin, "Flip a coin. Returns heads or tails.")),
-    # ("my_tool", tool(my_tool, "What it does", {"arg": {"type": "string"}}, ["arg"])),
-])
-
-
-# ─── The agent loop (you wrote this in Power-up 3, no need to change it) ───
-def run_tools(calls):
-    for call in calls:
-        name, args = call["function"]["name"], call["function"]["arguments"]
-        try:
-            result = TOOLS[name][0](**args)
-        except Exception as e:
-            result = f"ERROR: {e}"
-        print(f"   🔧 {name}({args}) -> {result}")
-        messages.append({"role": "tool", "tool_name": name, "content": json.dumps(result)})
-
-
+# ─── Chat loop with memory (no need to change it) ───
 def main():
-    messages.append({"role": "system", "content": PERSONALITY})
-    menu = [schema for _, schema in TOOLS.values()]
-    print(f"🤖 {NAME} is online ({len(TOOLS)} tools). Type 'quit' to leave.\n")
+    print(f"🤖 {NAME} is online ({len(agent.tools)} tools). Type 'quit' to leave.\n")
+    history = []
     while (text := input("You: ")).lower() != "quit":
-        messages.append({"role": "user", "content": text})
-        while True:
-            reply = think(messages, tools=menu)
-            messages.append(reply)
-            if not reply.get("tool_calls"):
-                break
-            run_tools(reply["tool_calls"])
-        print(f"{NAME}:", reply["content"], "\n")
+        result = Runner.run_sync(agent, history + [{"role": "user", "content": text}])
+        show_tool_calls(result)
+        history = result.to_input_list()
+        print(f"{NAME}:", result.final_output, "\n")
 
-
-messages: list[dict] = []
 
 if __name__ == "__main__":
     main()

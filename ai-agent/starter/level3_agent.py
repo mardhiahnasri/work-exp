@@ -26,7 +26,7 @@ while True:
             break
         for call in calls:
             name = call["function"]["name"]        # e.g. "calculate"
-            args = call["function"]["arguments"]   # e.g. {"expression": "48291 * 7317"}
+            args = json.loads(call["function"]["arguments"])   # e.g. {"expression": "48291 * 7317"}
             print(f"   🔧 The AI wants to run {name}({args})")
 
             # TODO: the AI can't run code. YOU have to.
@@ -35,7 +35,7 @@ while True:
             result = "not implemented yet"
 
             print(f"   -> {result}")
-            messages.append({"role": "tool", "tool_name": name, "content": json.dumps(result)})
+            messages.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps(result)})
 
     print("AI:", reply["content"], "\n")
 

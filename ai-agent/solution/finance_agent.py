@@ -1,12 +1,12 @@
-"""💰 HACKATHON TRACK: Finny, a mini finance advisor.
+"""💰 HACKATHON TRACK: Finny, a mini finance advisor, built with the OpenAI Agents SDK.
 Run it with:  make finance
 
 The golden rule of fintech AI: the AI talks, PYTHON does the money maths.
 A language model guessing your savings is a bug. A tested Python function is a product.
 """
-import json
+from agents import Agent, Runner, function_tool
 
-from brain import think
+from brain import MODEL, show_tool_calls
 
 NAME = "Finny"
 PERSONALITY = (
@@ -18,10 +18,17 @@ PERSONALITY = (
 )
 
 
-# ─── Tools: real Python money maths ───
+# ─── Tools: real Python money maths. The docstring is what the AI reads to decide when to use it. ───
 def compound_interest(start_amount: float, yearly_rate_percent: float, years: int,
                       monthly_deposit: float = 0) -> dict:
-    """How much savings grow with interest, compounded monthly."""
+    """Calculate how savings grow with interest over time, e.g. 'RM1000 at 4% for 10 years'.
+
+    Args:
+        start_amount: money saved at the start, in RM
+        yearly_rate_percent: interest rate per year, e.g. 4 for 4%
+        years: how many years to save for
+        monthly_deposit: extra money added every month, in RM
+    """
     r = yearly_rate_percent / 100 / 12
     months = int(years) * 12
     if r == 0:
@@ -35,7 +42,13 @@ def compound_interest(start_amount: float, yearly_rate_percent: float, years: in
 
 
 def savings_plan(goal: float, months: int, already_saved: float = 0) -> dict:
-    """How much to save each month to reach a goal."""
+    """Work out how much to save per month to reach a money goal, e.g. a RM3000 laptop in 10 months.
+
+    Args:
+        goal: how much the thing costs, in RM
+        months: how many months until you want it
+        already_saved: money already saved, in RM
+    """
     if months <= 0:
         raise ValueError("months must be more than 0")
     left = max(goal - already_saved, 0)
@@ -43,64 +56,36 @@ def savings_plan(goal: float, months: int, already_saved: float = 0) -> dict:
 
 
 def budget_split(monthly_income: float) -> dict:
-    """The 50/30/20 rule: needs, wants, savings."""
+    """Split a monthly income or allowance with the 50/30/20 rule (needs / wants / savings).
+
+    Args:
+        monthly_income: money received each month, in RM
+    """
     return {"needs": round(monthly_income * 0.5, 2), "wants": round(monthly_income * 0.3, 2),
             "savings": round(monthly_income * 0.2, 2)}
 
 
-# ─── The menu: the AI picks tools ONLY from these descriptions ───
-def tool(func, description, params=None, required=None):
-    return func, {"type": "function", "function": {
-        "name": func.__name__, "description": description,
-        "parameters": {"type": "object", "properties": params or {}, "required": required or []}}}
-
-
-NUM = {"type": "number"}
-TOOLS = dict([
-    ("compound_interest", tool(compound_interest,
-        "Calculate how savings grow with interest over time (e.g. 'RM1000 at 4% for 10 years').",
-        {"start_amount": NUM, "yearly_rate_percent": NUM, "years": {"type": "integer"}, "monthly_deposit": NUM},
-        ["start_amount", "yearly_rate_percent", "years"])),
-    ("savings_plan", tool(savings_plan,
-        "Work out how much to save per month to reach a money goal (e.g. a RM3000 laptop in 10 months).",
-        {"goal": NUM, "months": {"type": "integer"}, "already_saved": NUM}, ["goal", "months"])),
-    ("budget_split", tool(budget_split,
-        "Split a monthly income or allowance with the 50/30/20 rule (needs / wants / savings).",
-        {"monthly_income": NUM}, ["monthly_income"])),
-])
-
-
-# ─── The agent loop (same as Power-up 3) ───
-def run_tools(calls):
-    for call in calls:
-        name, args = call["function"]["name"], call["function"]["arguments"]
-        try:
-            result = TOOLS[name][0](**args)
-        except Exception as e:
-            result = f"ERROR: {e}"
-        print(f"   🧮 {name}({args}) -> {result}")
-        messages.append({"role": "tool", "tool_name": name, "content": json.dumps(result)})
+# ─── The agent: name + personality + tools. The SDK runs the agent loop for you. ───
+finny = Agent(
+    name=NAME,
+    model=MODEL,
+    instructions=PERSONALITY,
+    tools=[function_tool(compound_interest), function_tool(savings_plan), function_tool(budget_split)],
+)
 
 
 def main():
-    messages.append({"role": "system", "content": PERSONALITY})
-    menu = [schema for _, schema in TOOLS.values()]
-    print(f"💰 {NAME} is online ({len(TOOLS)} tools). Try:")
+    print(f"💰 {NAME} is online ({len(finny.tools)} tools). Type 'quit' to leave. Try:")
     print("   'I get RM400 allowance a month, how should I split it?'")
     print("   'I want a RM3500 laptop in 8 months and have RM500. How much per month?'")
     print("   'If I invest RM1000 at 5% for 10 years and add RM100 a month, what do I get?'\n")
+    history = []                                   # memory (Power-up 2)
     while (text := input("You: ")).lower() != "quit":
-        messages.append({"role": "user", "content": text})
-        while True:
-            reply = think(messages, tools=menu)
-            messages.append(reply)
-            if not reply.get("tool_calls"):
-                break
-            run_tools(reply["tool_calls"])
-        print(f"{NAME}:", reply["content"], "\n")
+        result = Runner.run_sync(finny, history + [{"role": "user", "content": text}])
+        show_tool_calls(result, "🧮")              # the tools Finny used (Power-up 3)
+        history = result.to_input_list()
+        print(f"{NAME}:", result.final_output, "\n")
 
-
-messages: list[dict] = []
 
 if __name__ == "__main__":
     main()
